@@ -1,0 +1,971 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+<title>Bouncing Birds</title>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Titan+One&display=swap" rel="stylesheet">
+<style>
+  :root{
+    /* Langit lebih dinamis */
+    --bg-top: #00b4db;
+    --bg-bot: #0083b0;
+    --accent: #ff9f43;
+    --text: #2d3436;
+  }
+  *{box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%; margin:0; font-family:'Nunito', sans-serif; overflow:hidden;}
+  body{
+    background: linear-gradient(135deg, var(--bg-top), var(--bg-bot));
+    display:flex; flex-direction:column;
+  }
+
+  /* --- SCREENS --- */
+  .screen {
+    position: absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    transition: opacity 0.4s ease;
+    z-index: 10;
+  }
+  .hidden { opacity:0; pointer-events:none; z-index:-1; }
+
+  /* --- UI ELEMENTS --- */
+  #homeScreen {
+    background: rgba(255,255,255,0.85);
+    backdrop-filter: blur(12px);
+    padding: 20px; text-align: center;
+  }
+  .logo-text { 
+    font-size: 65px; font-weight: 900; 
+    background: -webkit-linear-gradient(#f1c40f, #e67e22);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(2px 2px 0px rgba(0,0,0,0.2));
+    margin-bottom:10px; 
+	margin-top:10px;
+  }
+  
+  .card {
+    background: white; padding: 24px; border-radius: 24px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    width: 100%; max-width: 400px;
+    display: flex; flex-direction: column; gap: 15px; border: 1px solid rgba(255,255,255,0.5);
+  }
+  
+  label { font-family: 'Banger', cursive; font-weight: 800; font-size: 15px; color: #636e72; text-align: left; display: block; margin-bottom: 4px; text-transform: capitalize; letter-spacing: 0px; }
+  input[type="text"], textarea {
+    width: 100%; padding: 14px; border-radius: 12px; border: 2px solid #dfe6e9;
+    font-family: inherit; font-weight: 700; font-size: 16px; transition: 0.2s; background: #f9f9f9;
+  }
+  input:focus, textarea:focus { border-color: var(--accent); background: #fff; outline: none; }
+  
+  .btn-group { display: flex; gap: 12px; }
+  button {
+    flex: 1; padding: 16px; border: none; border-radius: 14px;
+    font-weight: 900; font-size: 16px; cursor: pointer;
+    background: linear-gradient(to bottom, #ff9f43, #e67e22); 
+    color: white;
+    box-shadow: 0 6px 0 #d35400, 0 12px 20px rgba(230, 126, 34, 0.4);
+    transition: transform 0.1s, box-shadow 0.1s;
+    text-shadow: 0 1px 1px rgba(0,0,0,0.2);
+  }
+  button:active { transform: translateY(6px); box-shadow: 0 0 0 #d35400; }
+  button.secondary { 
+    background: linear-gradient(to bottom, #54a0ff, #2e86de); 
+    
+  }
+  button.active-mode { transform: scale(0.98); border: 2px solid #2d3436; }
+
+  /* --- HUD --- */
+  #gameUI { position: absolute; inset: 0; pointer-events: none; z-index: 20; display: none; }
+  .hud-top {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 20px; display: flex; justify-content: space-between; align-items: flex-start;
+  }
+  .score-pill {
+    background: rgba(255,255,255,0.95); padding: 10px 20px; border-radius: 40px;
+    font-weight: 900; font-size: 20px; color: #2d3436;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.15); border: 2px solid #dfe6e9;
+    display:flex; align-items:center; gap:8px;
+  }
+  .turn-indicator {
+    position: absolute; top: auto; left: 45%; bottom: 30px;
+    background: #fff; padding: 6px 16px; border-radius: 20px;
+    font-size: 13px; font-weight: 800; color: #d35400; 
+    box-shadow: 0 4px 10px rgba(0,0,0,0.1); border: 2px solid #fab1a0;
+  }
+
+  /* Question Card */
+  .question-container {
+    position: absolute; top: 25px; left: 0; right: 0;
+    display: flex; justify-content: center; perspective: 1000px;
+  }
+  .question-card {
+    background: #fff; padding: 20px 30px; border-radius: 20px;
+    width: 90%; max-width: 650px; text-align: center;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    font-weight: 800; font-size: 20px; color: #2d3436;
+    border-bottom: 6px solid #b2bec3;
+    transform: rotateX(-20deg) translateY(-50px); opacity: 0;
+    transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .question-card.show { transform: rotateX(0) translateY(0); opacity: 1; }
+  
+  .message-overlay {
+    position: absolute; top: 40%; left: 50%; 
+    
+    /* --- GAYA FONT BARU --- */
+    font-family: 'Titan One', cursive; /* Font Komik Tebal */
+    font-size: 75px;                   /* Ukuran Besar */
+    letter-spacing: 4px;
+    color: white; 
+    
+    /* Outline & Shadow Teks */
+    -webkit-text-stroke: 1px #2d3436;  /* Garis pinggir hitam tebal */
+    text-shadow: 6px 6px 0px rgba(0,0,0,0.3);
+    
+    white-space: nowrap; 
+    pointer-events: none;
+    z-index: 100;
+
+    /* --- SETUP ANIMASI (TRANSISI) --- */
+    opacity: 0;
+    /* Mulai dari ukuran 0 (kecil) */
+    transform: translate(-50%, -50%) scale(0); 
+    
+    /* Efek membal (bouncy) menggunakan cubic-bezier */
+    transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.2s;
+  }
+
+  .tap-hint {
+    position: absolute; bottom: 80px; left: 0; right: 0; text-align: center;
+    color: white; font-weight: 800; font-size: 18px; opacity: 0.9;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+    animation: floatHint 2s ease-in-out infinite;
+  }
+
+  /* --- MODALS --- */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: flex; align-items: center; justify-content: center; z-index: 50;
+    backdrop-filter: blur(8px);
+  }
+  .modal-box {
+    background: white; width: 90%; max-width: 450px;
+    padding: 30px; border-radius: 24px;
+    box-shadow: 0 25px 80px rgba(0,0,0,0.4);
+    text-align: center;
+    animation: popUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  
+  canvas { display: block; width: 100%; height: 100%; }
+
+  @keyframes floatHint { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+  @keyframes popUp { from{transform:scale(0.8); opacity:0} to{transform:scale(1); opacity:1} }
+</style>
+</head>
+<body>
+
+<div id="homeScreen" class="screen">
+  <div class="logo-text">Bouncing Birds</div>
+    
+  <div class="card">
+  	<div>
+      <label>Nama Pemain:</label>
+      <input type="text" id="p1Name" placeholder="Nama..." value="Pemain 1">
+    </div>
+    <div id="p2InputGroup" style="display:none">
+      <label>Nama Pemain:</label>
+      <input type="text" id="p2Name" placeholder="Nama..." value="Pemain 2">
+    </div>
+
+    <div>
+      <label>Pilih Mode Permainan:</label>
+      <div class="btn-group">
+        <button id="btnSingle" class="secondary active-mode">Tunggal</button>
+        <button id="btnVersus" class="secondary">Tanding</button>
+      </div>
+    </div>
+
+    <button id="btnStart">Mulai</button>
+
+    <div class="import-area" style="margin-top:10px; border-top:1px solid #eee; padding-top:10px; align-items: center;">
+      <div style="display:flex; align-items:center">
+        <span class="small-link" id="btnOpenImport" style="text-align:center; font-size:15px; color:#e67e22; font-weight:850; cursor:pointer">Impor Soal</span>
+      </div>
+    </div>
+  </div>
+  
+  <div class="logo-sub" style="margin-top:25px; font-size:12px;">Dibuat oleh:<br><b>Dede Ardi Hikmatulloh, S.Th.I</b><br>© 2025 – Portal PAI Dasar</div>
+  
+</div>
+
+<div id="gameUI">
+  <div class="hud-top">
+    <div class="score-pill">💎 <span id="scoreVal">0</span></div>
+    <div class="score-pill"><span id="qCount">1 / 5</span>
+    </div>
+  </div>
+  <div id="turnBadge" class="turn-indicator" style="display:none">Giliran: Pemain 1</div>
+
+  <div class="question-container">
+    <div id="qCard" class="question-card">
+      Siap?
+    </div>
+  </div>
+  
+  <div id="msgOverlay" class="message-overlay">BENAR!</div>
+  <div id="tapHint" class="tap-hint">- ketuk layar untuk mulai -</div>
+</div>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="importModal" class="modal-overlay" style="display:none">
+  <div class="modal-box" style="text-align:center;">
+    <h3>Pengaturan Soal</h3>
+    <textarea id="importText" rows="6" style="width:100%" placeholder="Contoh:&#10;Apa nama Ibukota Indonesia?&#10;Semarang&#10;*Jakarta&#10;Bandung&#10;Surabaya"></textarea>
+    <div class="btn-group" style="margin-top:15px">
+      <button class="secondary" id="btnCloseImport">Batal</button>
+      <button id="btnSaveImport">Simpan</button>
+    </div>
+  </div>
+</div>
+
+<div id="versusModal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h2>Permainan Selesai!</h2>
+    <p style="font-size:18px; color:#555">Skor <span id="vP1Name">P1</span>: <strong id="vP1Score" style="color:#e67e22; font-size:24px">0</strong></p>
+    <hr style="border:0; border-top:1px solid #eee; margin:20px 0">
+    <p>Giliran: <strong><span id="vNextPlayer" style="color:#0984e3">Pemain 2</span></strong></p>
+    <button id="btnNextTurn" style="margin-top:10px">Mulai</button>
+  </div>
+</div>
+
+<div id="gameOverModal" class="modal-overlay" style="display:none">
+  <div class="modal-box">
+    <h2 style="margin:0 0 10px 0; font-size:32px; color:#2d3436">Selesai!</h2>
+    
+    <div id="singleResult">
+      <div style="font-size:56px; margin:10px 0; text-shadow:0 4px 10px rgba(0,0,0,0.1)">💎 <span id="finalScore">0</span></div>
+    </div>
+
+    <div id="versusResult" style="display:none">
+      <div style="background:#f1f2f6; padding:20px; border-radius:15px; margin:20px 0; display:flex; justify-content:space-around">
+        <div style="text-align:center"><div id="resP1Name" style="font-size:12px; font-weight:700">P1</div><div id="resP1Score" style="font-size:24px; font-weight:900; color:#2d3436">0</div></div>
+        <div style="width:1px; background:#dcdde1"></div>
+        <div style="text-align:center"><div id="resP2Name" style="font-size:12px; font-weight:700">P2</div><div id="resP2Score" style="font-size:24px; font-weight:900; color:#a55eea">0</div></div>
+      </div>
+      <h3 id="winnerText" style="color:#e67e22; font-size:24px; margin:0 0 20px 0">MENANG!</h3>
+    </div>
+
+    <div class="btn-group">
+      <button class="secondary" id="btnHome">Beranda</button>
+      <button id="btnRestart">Main Lagi</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* --- CONFIG & DATA --- */
+const defaultQuestions = [
+  { q: "Ibadah puasa dilakukan pada bulan...", choices: ["Syawal", "Ramadhan", "Zulhijjah", "Sya'ban"], answer: 1 },
+  { q: "Nabi Muhammad menerima wahyu pertama di...", choices: ["Gua Tsur", "Ka'bah", "Gua Hira", "Gunung Uhud"], answer: 2 },
+  { q: "Hari Raya Idul Adha diperingati pada Bulan...", choices: ["Rajab", "Ramadhan", "Zulhijjah", "Syawal"], answer: 2 },
+  { q: "Nama nabi terakhir yang diutus oleh Allah adalah...", choices: ["Nabi Musa", "Nabi Muhammad", "Nabi Isa", "Nabi Ibrahim"], answer: 1 }, 
+  { q: "Hari Raya setelah menjalankan Puasa Ramadhan adalah...", choices: ["Idul Fitri", "Isra Mi'raj", "Idul Adha", "Maulid Nabi"], answer: 0 }
+];
+
+let questions = [...defaultQuestions];
+let currentQIndex = 0;
+
+/* --- GAME STATE --- */
+const STATE = { START: 0, READING: 1, ANSWERING: 2, GAMEOVER: 3 };
+let currentState = STATE.START;
+let score = 0;
+let frame = 0;
+let speed = 3.5; // Sedikit lebih cepat agar smooth
+
+let gameTimer = null; // Timer Handler
+
+// Versus Logic
+let gameMode = 'single'; 
+let currentTurn = 1; 
+let p1Data = { name: 'Pemain 1', score: 0 };
+let p2Data = { name: 'Pemain 2', score: 0 };
+
+/* --- PHYSICS & CANVAS --- */
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+
+const bird = { x: 0, y: 0, r: 22, vy: 0, gravity: 0.15, lift: -4.5, angle: 0, floatY: 0 };
+let waves = [];
+let obstacles = [];
+let clouds = [];
+let particles = [];
+
+/* --- INIT --- */
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  if(currentState === STATE.START) { bird.x = W * 0.2; bird.y = H * 0.5; }
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Init Clouds (Layered)
+for(let i=0; i<8; i++) {
+  clouds.push({
+    x: Math.random() * W,
+    y: Math.random() * (H/2),
+    s: 0.5 + Math.random() * 1.0, // Scale
+    speed: 0.3 + Math.random() * 0.5,
+    opacity: 0.4 + Math.random() * 0.4
+  });
+}
+
+function clearAllTimers() {
+  if (gameTimer) { clearTimeout(gameTimer); gameTimer = null; }
+}
+
+function initGame(isRestart = true) {
+  clearAllTimers();
+  if (isRestart && gameMode === 'versus') { currentTurn = 1; score = 0; }
+  
+  currentState = STATE.START;
+  currentQIndex = 0;
+  frame = 0;
+  waves = [];
+  obstacles = [];
+  particles = [];
+  
+  bird.x = W * 0.2; bird.y = H * 0.5; bird.vy = 0; bird.angle = 0;
+  
+  updateHUD();
+  
+  document.getElementById('tapHint').style.display = 'block';
+  document.getElementById('qCard').classList.remove('show');
+  document.getElementById('gameUI').style.display = 'block';
+  document.getElementById('turnBadge').style.display = (gameMode === 'versus') ? 'block' : 'none';
+  document.getElementById('turnBadge').textContent = `Giliran: ${currentTurn === 1 ? p1Data.name : p2Data.name}`;
+}
+
+function startGamePhysics() {
+  document.getElementById('tapHint').style.display = 'none';
+  startReadingPhase();
+}
+
+/* --- LOGIC PHASES --- */
+function startReadingPhase() {
+  clearAllTimers();
+  if(currentQIndex >= questions.length) { handleGameOver(true); return; }
+
+  currentState = STATE.READING;
+  waves = []; // Clear chests
+  
+  const q = questions[currentQIndex];
+  const qEl = document.getElementById('qCard');
+  qEl.textContent = q.q;
+  qEl.classList.add('show');
+  document.getElementById('qCount').textContent = `${currentQIndex+1} / ${questions.length}`;
+
+  // Tunggu 3 detik baca
+  gameTimer = setTimeout(() => {
+    if(currentState === STATE.READING) startAnsweringPhase();
+  }, 3000);
+}
+
+function startAnsweringPhase() {
+  if(currentState === STATE.GAMEOVER) return;
+  currentState = STATE.ANSWERING;
+  spawnWave(currentQIndex);
+}
+
+function spawnWave(idx) {
+  if (idx >= questions.length) return;
+  const q = questions[idx];
+  
+  const startX = W + 200; 
+  const indices = [0,1,2,3].sort(() => Math.random() - 0.5);
+  const zoneH = H * 0.65;
+  const startY = H * 0.18;
+  const stepY = zoneH / 4;
+
+  const waveItems = [];
+  indices.forEach((choiceIdx, i) => {
+    waveItems.push({
+      text: q.choices[choiceIdx],
+      isCorrect: (choiceIdx === q.answer),
+      x: startX + ((i%2)*50), // Zigzag position
+      y: startY + (i * stepY),
+      w: 200, h: 55,
+      hit: false,
+      floatOffset: Math.random() * Math.PI * 2 // Random start phase for floating
+    });
+  });
+
+  waves = []; 
+  waves.push({ items: waveItems, passed: false });
+  
+  // Spawn Rock if not last question
+  if(idx < questions.length - 1) spawnObstacle(startX + 600);
+}
+
+function spawnObstacle(xPos) {
+  // Generate Jagged Rock Shape
+  const r = 45;
+  const points = [];
+  const vertexCount = 7 + Math.floor(Math.random()*4);
+  for(let i=0; i<vertexCount; i++) {
+    const angle = (Math.PI * 2 * i) / vertexCount;
+    const rad = r * (0.8 + Math.random() * 0.4);
+    points.push({ x: Math.cos(angle) * rad, y: Math.sin(angle) * rad });
+  }
+
+  const isTop = Math.random() > 0.5;
+  obstacles.push({
+    x: xPos,
+    y: isTop ? (Math.random()*80 + 60) : (H - Math.random()*80 - 60),
+    r: r, points: points, passed: false,
+    rotSpeed: (Math.random()-0.5) * 0.02,
+    rotation: 0
+  });
+}
+
+function flap() {
+  if(currentState === STATE.GAMEOVER) return;
+  bird.vy = bird.lift;
+  // Spawn feather particles
+  for(let i=0; i<3; i++){
+    particles.push({
+      x: bird.x - 10, y: bird.y,
+      vx: (Math.random()-0.5)*2 - 2, vy: (Math.random()-0.5)*2,
+      life: 20, c: '#fff', r: 2
+    });
+  }
+}
+
+/* --- UPDATE LOOP --- */
+function update() {
+  // Cloud Parallax
+  clouds.forEach(c => {
+    c.x -= c.speed;
+    if(c.x < -150) c.x = W + 150;
+  });
+
+  // Idle Floating Animation
+  if (currentState === STATE.START) {
+    bird.y = H * 0.5 + Math.sin(frame * 0.05) * 15;
+    bird.angle = Math.sin(frame * 0.05) * 0.1;
+    return;
+  }
+
+  // Physics
+  if (currentState !== STATE.GAMEOVER) {
+    bird.vy += bird.gravity;
+    bird.y += bird.vy;
+    // Smooth angle rotation
+    let targetAngle = Math.min(Math.PI/4, Math.max(-Math.PI/4, bird.vy*0.1));
+    bird.angle += (targetAngle - bird.angle) * 0.2;
+
+    if(bird.y > H - bird.r || bird.y < 0) handleGameOver();
+  }
+
+  // Object Logic
+  if (currentState === STATE.ANSWERING || currentState === STATE.READING) {
+    
+    // Chests logic
+    waves.forEach(wave => {
+      let activeCount = 0;
+      wave.items.forEach(chest => {
+        chest.x -= speed;
+        // Float effect
+        chest.y += Math.sin(frame * 0.05 + chest.floatOffset) * 0.5;
+        
+        if(!chest.hit) {
+          activeCount++;
+          // Collision: Simple Box vs Circle
+          if(bird.x + bird.r*0.5 > chest.x && bird.x - bird.r*0.5 < chest.x + chest.w &&
+             bird.y + bird.r*0.5 > chest.y && bird.y - bird.r*0.5 < chest.y + chest.h) {
+            handleAnswerHit(wave, chest);
+          }
+        }
+      });
+      // Wave passed logic
+      if(wave.items.length > 0 && wave.items[0].x < -300 && !wave.passed) {
+        wave.passed = true;
+        triggerNextLevel(false); 
+      }
+    });
+
+    // Rocks logic
+    obstacles.forEach(obs => {
+      obs.x -= speed;
+      obs.rotation += obs.rotSpeed;
+      
+      const dx = bird.x - obs.x;
+      const dy = bird.y - obs.y;
+      // Hitbox slightly smaller than visual
+      if(Math.sqrt(dx*dx + dy*dy) < (obs.r + bird.r - 10)) {
+        handleGameOver();
+      }
+    });
+    
+    // Cleanup
+    waves = waves.filter(w => w.items[0].x > -500);
+    obstacles = obstacles.filter(o => o.x > -200);
+  }
+
+  // Particles
+  particles.forEach((p,i) => {
+    p.x += p.vx; p.y += p.vy; p.life--;
+    if(p.life<=0) particles.splice(i,1);
+  });
+}
+
+function handleAnswerHit(wave, chest) {
+  if (currentState === STATE.GAMEOVER) return;
+  chest.hit = true;
+  wave.items.forEach(c => c.hit = true); 
+  
+  if(chest.isCorrect) {
+    score += 100;
+    createExplosion(chest.x + chest.w/2, chest.y + chest.h/2, '#f1c40f', 30); // Gold particles
+    showMessage("BENAR!", "#2ecc71");
+  } else {
+    score = Math.max(0, score - 50);
+    createExplosion(chest.x + chest.w/2, chest.y + chest.h/2, '#e74c3c', 30); // Red particles
+    showMessage("SALAH!", "#e74c3c");
+    bird.vy = 6; // Bump penalty
+  }
+  updateHUD();
+  triggerNextLevel(true);
+}
+
+function triggerNextLevel(withDelay) {
+  if (currentState === STATE.GAMEOVER) return;
+  clearAllTimers();
+  const delay = withDelay ? 1500 : 100;
+  gameTimer = setTimeout(() => {
+    if(currentState !== STATE.GAMEOVER) {
+      currentQIndex++;
+      document.getElementById('qCard').classList.remove('show');
+      gameTimer = setTimeout(() => startReadingPhase(), 500);
+    }
+  }, delay);
+}
+
+function handleGameOver(finished = false) {
+  clearAllTimers(); 
+  currentState = STATE.GAMEOVER;
+  document.getElementById('gameUI').style.display = 'none';
+
+  if (gameMode === 'versus') {
+    if (currentTurn === 1) {
+      p1Data.score = score;
+      document.getElementById('versusModal').style.display = 'flex';
+      document.getElementById('vP1Name').textContent = p1Data.name;
+      document.getElementById('vP1Score').textContent = score;
+      document.getElementById('vNextPlayer').textContent = p2Data.name;
+    } else {
+      p2Data.score = score;
+      showResultScreen();
+    }
+  } else {
+    showResultScreen();
+  }
+}
+
+function showResultScreen() {
+  const modal = document.getElementById('gameOverModal');
+  const singleRes = document.getElementById('singleResult');
+  const versusRes = document.getElementById('versusResult');
+  modal.style.display = 'flex';
+  
+  if(gameMode === 'single') {
+    singleRes.style.display = 'block'; versusRes.style.display = 'none';
+    document.getElementById('finalScore').textContent = score;
+  } else {
+    singleRes.style.display = 'none'; versusRes.style.display = 'block';
+    document.getElementById('resP1Name').textContent = p1Data.name;
+    document.getElementById('resP1Score').textContent = p1Data.score;
+    document.getElementById('resP2Name').textContent = p2Data.name;
+    document.getElementById('resP2Score').textContent = p2Data.score;
+    
+    const wText = document.getElementById('winnerText');
+    if(p1Data.score > p2Data.score) wText.textContent = `${p1Data.name.toUpperCase()} MENANG!`;
+    else if(p2Data.score > p1Data.score) wText.textContent = `${p2Data.name.toUpperCase()} MENANG!`;
+    else wText.textContent = "PERMAINAN SERI!";
+  }
+}
+
+/* --- ULTIMATE DRAWING --- */
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  
+  // 1. Draw Clouds (Fluffy & Realistic)
+  clouds.forEach(c => {
+    ctx.save();
+    ctx.globalAlpha = c.opacity;
+    ctx.translate(c.x, c.y);
+    // Draw cloud puff
+    const drawPuff = (x,y,r) => {
+      let grad = ctx.createRadialGradient(x, y, r*0.1, x, y, r);
+      grad.addColorStop(0, "rgba(255,255,255,0.9)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+    };
+    drawPuff(0, 0, 40*c.s);
+    drawPuff(30*c.s, -10*c.s, 50*c.s);
+    drawPuff(60*c.s, 5*c.s, 35*c.s);
+    ctx.restore();
+  });
+
+  // --- DRAW OBSTACLES (ROKET / MISSILE) ---
+  obstacles.forEach(obs => {
+    ctx.save();
+    ctx.translate(obs.x, obs.y);
+    
+    // Skala sedikit supaya ukurannya pas
+    ctx.scale(1.2, 1.2); 
+
+    // --- 1. API ROKET (ANIMASI) ---
+    // Efek api berkedip di belakang roket
+    // Kita buat 3 layer api dengan warna dan panjang acak
+    for(let j=0; j<3; j++) {
+        ctx.fillStyle = j===0 ? '#e74c3c' : (j===1 ? '#f1c40f' : '#fff');
+        ctx.beginPath();
+        // Posisi api ada di bagian kanan (belakang roket)
+        // Math.random() membuat api bergetar
+        let fireLen = 20 + Math.random() * 15; 
+        ctx.moveTo(35, -5 + j*2);
+        ctx.lineTo(35 + fireLen, 0);
+        ctx.lineTo(35, 5 - j*2);
+        ctx.fill();
+    }
+
+    // --- 2. BADAN ROKET (Tabung Metalik) ---
+    // Gradasi Linear membuat efek besi mengkilap (3D Cylinder)
+    let bodyGrad = ctx.createLinearGradient(0, -10, 0, 10);
+    bodyGrad.addColorStop(0, '#7f8c8d');   // Abu gelap (atas)
+    bodyGrad.addColorStop(0.4, '#bdc3c7'); // Putih kilap (tengah)
+    bodyGrad.addColorStop(1, '#7f8c8d');   // Abu gelap (bawah)
+    ctx.fillStyle = bodyGrad;
+
+    // Gambar badan persegi panjang
+    ctx.beginPath();
+    ctx.rect(0, -10, 35, 20); // Panjang 35, Tinggi 20
+    ctx.fill();
+    
+    // Garis detail panel (biar detail)
+    ctx.strokeStyle = '#576574'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(20, -10); ctx.lineTo(20, 10); ctx.stroke();
+
+    // --- 3. KEPALA ROKET (Moncong) ---
+    // Gradasi merah agar terlihat berbahaya
+    let noseGrad = ctx.createLinearGradient(0, -10, 0, 10);
+    noseGrad.addColorStop(0, '#c0392b');
+    noseGrad.addColorStop(0.5, '#e74c3c');
+    noseGrad.addColorStop(1, '#c0392b');
+    ctx.fillStyle = noseGrad;
+
+    ctx.beginPath();
+    ctx.moveTo(0, -10); // Atas badan
+    ctx.quadraticCurveTo(-15, 0, 0, 10); // Melengkung tajam ke kiri
+    ctx.fill();
+
+    // --- 4. SAYAP/SIRIP (Fins) ---
+    ctx.fillStyle = '#2c3e50'; // Abu tua / Hitam
+    
+    // Sirip Atas
+    ctx.beginPath();
+    ctx.moveTo(25, -10);
+    ctx.lineTo(35, -10);
+    ctx.lineTo(38, -22); // Ujung sirip atas
+    ctx.lineTo(28, -10);
+    ctx.fill();
+
+    // Sirip Bawah
+    ctx.beginPath();
+    ctx.moveTo(25, 10);
+    ctx.lineTo(35, 10);
+    ctx.lineTo(38, 22); // Ujung sirip bawah
+    ctx.lineTo(28, 10);
+    ctx.fill();
+    
+    // Sirip Tengah (Horizontal - terlihat pipih)
+    ctx.fillStyle = '#34495e';
+    ctx.beginPath();
+    ctx.rect(28, -2, 10, 4);
+    ctx.fill();
+
+    // --- 5. JENDELA KECIL (Pemanis) ---
+    ctx.fillStyle = '#2c3e50';
+    ctx.beginPath(); ctx.arc(10, -2, 3, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#81ecec'; // Kaca biru
+    ctx.beginPath(); ctx.arc(10, -2, 1.5, 0, Math.PI*2); ctx.fill();
+
+    ctx.restore();
+  });
+
+  // 3. Draw Waves (Fat/Cute Star)
+	waves.forEach(wave => {
+	wave.items.forEach(star => {
+    if(star.hit) return; 
+    
+    const centerX = star.x + 25; 
+    const centerY = star.y + 25;
+
+    ctx.save();
+    ctx.translate(centerX, centerY);
+
+    // --- BAGIAN A: BINTANG GEMBUL (BERPUTAR) ---
+    ctx.save();
+    
+    // 1. Animasi: Berputar & Membal (Bouncing)
+    // Menggunakan Math.abs pada scale agar terlihat membal-membal lucu
+    ctx.rotate(frame * 0.03); // Putaran sedikit lebih cepat biar seru
+    let pulse = 1 + Math.sin(frame * 0.15) * 0.15; 
+    ctx.scale(pulse, pulse);
+
+    // 2. Efek Glow Lembut
+    ctx.shadowBlur = 20;
+    ctx.shadowColor = "#f1c40f";
+
+    // 3. Gambar Bentuk Bintang GEMUK
+    ctx.beginPath();
+    const outerRadius = 22; 
+    const innerRadius = 15; // <-- INI RAHASIANYA (Dibesarkan biar gembul)
+    
+    for (let i = 0; i < 5; i++) {
+      ctx.lineTo(Math.cos((18 + i * 72) * Math.PI / 180) * outerRadius,
+                 -Math.sin((18 + i * 72) * Math.PI / 180) * outerRadius);
+      ctx.lineTo(Math.cos((54 + i * 72) * Math.PI / 180) * innerRadius,
+                 -Math.sin((54 + i * 72) * Math.PI / 180) * innerRadius);
+    }
+    ctx.closePath();
+
+    // 4. Styling Lucu (Sudut Tumpul)
+    // lineJoin = 'round' membuat sudut tajam jadi melengkung
+    ctx.lineJoin = 'round'; 
+    ctx.lineWidth = 2; // Garis tebal biar makin bulat
+    
+    // Warna Gradasi Cerah
+    let starGrad = ctx.createRadialGradient(0, 0, 5, 0, 0, 22);
+    starGrad.addColorStop(0, '#fff');      // Tengah putih
+    starGrad.addColorStop(0.4, '#FFEB3B'); // Kuning cerah
+    starGrad.addColorStop(1, '#FFC107');   // Kuning gelap pinggir
+    ctx.fillStyle = starGrad;
+    ctx.fill();
+    
+    // Garis pinggir oranye tebal (seperti kartun)
+    ctx.strokeStyle = '#F57C00'; 
+    ctx.stroke();
+
+    ctx.restore(); // STOP ROTASI
+
+    // --- BAGIAN B: TEKS (DI SEBELAH KANAN) ---
+    ctx.font = '900 22px Nunito';
+    ctx.textAlign = 'left';    
+    ctx.textBaseline = 'middle'; 
+    
+    // Bayangan Teks
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillText(star.text, 34, 2); 
+
+    // Teks Utama
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(star.text, 32, 0);
+
+    ctx.restore(); 
+  });
+});
+
+  // 4. Draw Bird (3D Character)
+  ctx.save();
+  ctx.translate(bird.x, bird.y);
+  ctx.rotate(bird.angle);
+  
+  // Body Gradient (Sphere effect)
+  let bodyGrad = ctx.createRadialGradient(-5, -5, 5, 0, 0, bird.r);
+  bodyGrad.addColorStop(0, '#ffd32a'); // Highlight
+  bodyGrad.addColorStop(1, '#f39c12'); // Shadow
+  
+  ctx.shadowBlur = 15;
+  ctx.shadowColor = 'rgba(241, 196, 15, 0.6)'; // Glow
+  ctx.fillStyle = bodyGrad;
+  ctx.beginPath(); ctx.arc(0, 0, bird.r, 0, Math.PI*2); ctx.fill();
+  ctx.shadowBlur = 0; // Reset shadow
+
+  // Eye (Big & Cute)
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(8, -8, 9, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#000';
+  ctx.beginPath(); ctx.arc(10, -8, 4, 0, Math.PI*2); ctx.fill();
+ 
+ // Eye Reflection
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.arc(11, -9, 1.5, 0, Math.PI*2); ctx.fill();
+
+  // Beak (Gradient Orange)
+  ctx.fillStyle = '#e67e22';
+  ctx.beginPath(); 
+  ctx.moveTo(22, 1); ctx.lineTo(28, 8); ctx.lineTo(12, 14); 
+  ctx.fill();
+  
+  // Wing (Animated slightly)
+  ctx.fillStyle = '#e67e22';
+  ctx.beginPath(); 
+  ctx.ellipse(-8, 5, 12, 8, -0.2 + (Math.sin(frame*0.2)*0.1), 0, Math.PI*2); 
+  ctx.fill();
+
+  ctx.restore();
+
+  // 5. Particles
+  particles.forEach(p => {
+    ctx.fillStyle = p.c;
+    ctx.globalAlpha = p.life/30;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    ctx.globalAlpha = 1;
+  });
+}
+
+// Helper Rounded Rect
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.lineTo(x+w-r, y); ctx.quadraticCurveTo(x+w, y, x+w, y+r);
+  ctx.lineTo(x+w, y+h-r); ctx.quadraticCurveTo(x+w, y+h, x+w-r, y+h);
+  ctx.lineTo(x+r, y+h); ctx.quadraticCurveTo(x, y+h, x, y+h-r);
+  ctx.lineTo(x, y+r); ctx.quadraticCurveTo(x, y, x+r, y);
+  ctx.closePath();
+}
+
+/* --- LOOP --- */
+function loop() {
+  update();
+  draw();
+  frame++;
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* --- EVENT LISTENERS (INPUT) --- */
+function updateHUD() { document.getElementById('scoreVal').textContent = score; }
+function showMessage(txt) {
+  const el = document.getElementById('msgOverlay');
+  el.textContent = txt; 
+  
+  // --- BAGIAN PENGATURAN WARNA ---
+  if (txt === "BENAR!") {
+      // 1. Warna Isi Teks (Hijau)
+      el.style.color = "#2ecc71"; 
+      // 2. Warna Garis Pinggir (Putih biar kontras)
+      el.style.webkitTextStrokeColor = "#ffffff"; 
+      // 3. Shadow (Hijau Gelap biar timbul)
+      el.style.textShadow = "4px 4px 0px #218c74";
+  } else {
+      // 1. Warna Isi Teks (Merah)
+      el.style.color = "#e74c3c"; 
+      // 2. Warna Garis Pinggir (Putih)
+      el.style.webkitTextStrokeColor = "#ffffff";
+      // 3. Shadow (Merah Gelap)
+      el.style.textShadow = "4px 4px 0px #c0392b";
+  }
+
+  // --- ANIMASI POP-UP (Sama seperti sebelumnya) ---
+  requestAnimationFrame(() => {
+      el.style.opacity = 1;
+      el.style.transform = "translate(-50%, -50%) scale(1.2)";
+  });
+
+  setTimeout(() => {
+    el.style.opacity = 0;
+    el.style.transform = "translate(-50%, -50%) scale(0)";
+  }, 1500);
+}
+
+function createExplosion(x,y,c, count=10) {
+  for(let i=0; i<count; i++) particles.push({
+    x:x, y:y, 
+    vx:(Math.random()-0.5)*10, vy:(Math.random()-0.5)*10, 
+    life:30 + Math.random()*10, c:c, r:3+Math.random()*3
+  });
+}
+
+const handleInput = (e) => {
+  if(e.type==='touchstart') e.preventDefault();
+  if(currentState === STATE.START) startGamePhysics();
+  else if(currentState === STATE.READING || currentState === STATE.ANSWERING) flap();
+};
+canvas.addEventListener('mousedown', handleInput);
+canvas.addEventListener('touchstart', handleInput, {passive:false});
+window.addEventListener('keydown', e => { if(e.code==='Space') handleInput(e); });
+
+// Buttons
+const btnSingle = document.getElementById('btnSingle');
+const btnVersus = document.getElementById('btnVersus');
+const p2InputGroup = document.getElementById('p2InputGroup');
+
+btnSingle.addEventListener('click', () => {
+  gameMode = 'single';
+  btnSingle.classList.add('active-mode'); btnVersus.classList.remove('active-mode');
+  p2InputGroup.style.display = 'none';
+});
+btnVersus.addEventListener('click', () => {
+  gameMode = 'versus';
+  btnVersus.classList.add('active-mode'); btnSingle.classList.remove('active-mode');
+  p2InputGroup.style.display = 'block';
+});
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  p1Data.name = document.getElementById('p1Name').value || 'Pemain 1';
+  p2Data.name = document.getElementById('p2Name').value || 'Pemain 2';
+  document.getElementById('homeScreen').classList.add('hidden');
+  initGame(true);
+});
+document.getElementById('btnRestart').addEventListener('click', () => {
+  document.getElementById('gameOverModal').style.display = 'none';
+  initGame(true);
+});
+document.getElementById('btnHome').addEventListener('click', () => location.reload());
+
+document.getElementById('btnNextTurn').addEventListener('click', () => {
+  document.getElementById('versusModal').style.display = 'none';
+  currentTurn = 2; score = 0; 
+  currentState = STATE.START; currentQIndex = 0;
+  waves = []; obstacles = [];
+  bird.x = W * 0.2; bird.y = H * 0.5; bird.vy = 0;
+  updateHUD();
+  document.getElementById('gameUI').style.display = 'block';
+  document.getElementById('turnBadge').textContent = `Giliran: ${p2Data.name}`;
+  document.getElementById('qCard').classList.remove('show');
+});
+
+// Import
+document.getElementById('btnOpenImport').addEventListener('click', ()=>document.getElementById('importModal').style.display='flex');
+document.getElementById('btnCloseImport').addEventListener('click', ()=>document.getElementById('importModal').style.display='none');
+document.getElementById('btnSaveImport').addEventListener('click', ()=>{
+  const txt = document.getElementById('importText').value;
+  const lines = txt.split('\n').map(l=>l.trim()).filter(l=>l);
+  if(lines.length < 5 || lines.length % 5 !== 0) { alert("Format soal tidak valid, cek kembali!"); return; }
+  let newQ = [];
+  for(let i=0; i<lines.length; i+=5) {
+    const rawA = [lines[i+1], lines[i+2], lines[i+3], lines[i+4]];
+    let ansIdx = 0;
+    const cleanA = rawA.map((a,idx) => {
+      if(a.startsWith('*')) { ansIdx=idx; return a.substring(1); }
+      return a;
+    });
+    newQ.push({ q: lines[i], choices: cleanA, answer: ansIdx });
+  }
+  questions = newQ;
+  alert("Soal berhasil diimpor!");
+  document.getElementById('importModal').style.display='none';
+});
+</script>
+</body>
+</html>
